@@ -1,0 +1,6 @@
+Run npm ci
+npm warn tarball tarball data seems to be corrupted
+npm error code ECONNRESET
+npm error network request to https://registry.npmjs.org/react failed, reason: read ECONNRESET
+npm error network This is a problem related to network connectivity.
+Error: Process completed with exit code 1.

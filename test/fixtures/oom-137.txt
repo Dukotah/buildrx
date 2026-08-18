@@ -1,0 +1,6 @@
+Run docker compose up --build --abort-on-container-exit
+building images...
+web-1  | compiling assets
+web-1  | still compiling...
+web-1 exited with code 137
+Error: Process completed with exit code 137.

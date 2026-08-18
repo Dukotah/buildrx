@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BuildRx — CI build log failure analyzer</title>
+    <meta
+      name="description"
+      content="Paste your GitHub Actions, CircleCI, or Jenkins build log and get a structured diagnosis: which failure caused the break, what it means in plain English, and exactly how to fix it. Runs entirely in your browser."
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:title" content="BuildRx — CI build log failure analyzer" />
+    <meta property="og:description" content="Paste a red CI log, get the cause and the fix. 68 failure signatures, all in your browser." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b0f14'/%3E%3Ctext x='32' y='45' font-family='monospace' font-size='30' fill='%237ee787' text-anchor='middle'%3ERx%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles/main.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <div class="brand">
+          <span class="brand-prompt" aria-hidden="true">$</span>
+          <span class="brand-name">buildrx</span>
+        </div>
+        <nav class="header-nav">
+          <a class="header-link" href="#reference">Rule reference</a>
+          <a class="header-link" href="https://github.com/Dukotah/buildrx">Source on GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="wrap">
+      <section class="hero">
+        <h1>Your CI is red. BuildRx tells you why.</h1>
+        <p class="lede">
+          Paste a GitHub Actions, CircleCI, or Jenkins build log. BuildRx scans it against
+          <strong id="rule-count-inline">68</strong> known failure signatures, finds the one that
+          actually broke your build, explains it in plain English, and gives you a fix checklist.
+          No login, no upload, no LLM — it all runs in your browser.
+        </p>
+
+        <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+
+        <form id="analyze-form" class="analyzer" novalidate>
+          <label class="analyzer-label" for="log-input">Build log</label>
+          <textarea
+            id="log-input"
+            class="log-input"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            placeholder="Paste your failing CI log here…"
+          ></textarea>
+          <div class="analyzer-row">
+            <div class="analyzer-actions">
+              <button id="submit" type="submit" class="button primary">Diagnose</button>
+              <button id="clear" type="button" class="button">Clear</button>
+            </div>
+            <span id="char-count" class="char-count" aria-live="polite">0 chars</span>
+          </div>
+          <p class="analyzer-hint">
+            Nothing leaves your browser. There is no server and no third-party script on this page.
+          </p>
+        </form>
+
+        <div class="examples-block">
+          <h2 class="examples-title">Or load an example</h2>
+          <div id="examples" class="examples"></div>
+        </div>
+      </section>
+
+      <section id="result" class="result" aria-label="Diagnosis" hidden></section>
+
+      <div class="result-tools">
+        <button id="copy-md" type="button" class="button">Copy Markdown report</button>
+      </div>
+
+      <section class="panel about">
+        <h2 class="panel-title">How it works</h2>
+        <ol class="steps">
+          <li><strong>Scan.</strong> Every rule's regex signatures are run over the log, tracking where each one matches.</li>
+          <li><strong>Score.</strong> Matches are position-weighted — the real failure is usually the last thing that broke, so later matches score higher. Known noise (npm WARN, deprecation notices, a bare "exit code 1") is downweighted so it never masks the real cause.</li>
+          <li><strong>Diagnose.</strong> The highest-scoring rule becomes the primary cause; the rest become secondary findings. BuildRx extracts a focused excerpt around the match and pairs it with a plain-English cause and a concrete fix checklist.</li>
+          <li><strong>Honest empty state.</strong> If nothing matches, BuildRx says so and gives you manual triage tips rather than inventing a diagnosis.</li>
+        </ol>
+        <p class="about-note">
+          Pure heuristics, no machine learning, no API keys. The whole rule set is a single
+          <a href="./data/rules.json">JSON file</a> — contributions are welcome as PRs.
+        </p>
+      </section>
+
+      <section id="reference" class="panel reference" aria-labelledby="reference-heading">
+        <h2 id="reference-heading" class="panel-title">Rule reference — <span id="rule-count">68</span> signatures</h2>
+        <p class="reference-lede">
+          Every failure signature BuildRx knows about, grouped by category. Each has a stable
+          anchor link so you can point a teammate straight at the diagnosis.
+        </p>
+        <div id="reference-list" class="reference-list"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <p>
+          MIT · Built in the open · Part of the
+          <a href="https://github.com/Dukotah">Dukotah toolkit</a>
+        </p>
+        <p class="footer-dim">© <span id="year">2026</span> Dukotah · heuristic, not affiliated with any CI vendor</p>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

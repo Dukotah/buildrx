@@ -1,0 +1,6 @@
+Run npm ci
+npm error code ENOSPC
+npm error syscall write
+npm error errno -28
+npm error ENOSPC: no space left on device, write
+Error: Process completed with exit code 1.

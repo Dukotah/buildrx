@@ -1,0 +1,12 @@
+Run npm ci
+npm warn deprecated har-validator@5.1.5: this library is no longer supported
+npm error code EUSAGE
+npm error
+npm error The `npm ci` command can only install with an existing package-lock.json or
+npm error npm-shrinkwrap.json with lockfileVersion >= 1. Run an install with npm@5 or
+npm error later to generate a package-lock.json file, then try again.
+npm error
+npm error Clean install a project
+npm error
+npm error A complete log of this run can be found in: /home/runner/.npm/_logs/2026-08-17T09_00_00_000Z-debug-0.log
+Error: Process completed with exit code 1.

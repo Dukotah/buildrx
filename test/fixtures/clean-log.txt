@@ -1,0 +1,10 @@
+Run npm ci
+added 512 packages in 12s
+Run npm test
+> app@1.0.0 test
+> jest
+PASS src/a.test.ts
+PASS src/b.test.ts
+Test Suites: 2 passed, 2 total
+Tests:       40 passed, 40 total
+Done in 6.2s.

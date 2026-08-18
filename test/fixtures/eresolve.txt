@@ -1,0 +1,7 @@
+Run npm ci
+npm warn deprecated rimraf@3.0.2: no longer supported
+npm error code ERESOLVE
+npm error ERESOLVE unable to resolve dependency tree
+npm error Could not resolve dependency:
+npm error peer react@"^17.0.0" from legacy-widget@2.4.0
+Error: Process completed with exit code 1.

@@ -1,0 +1,6 @@
+Run actions/checkout@v4
+Syncing repository: org/app
+fatal: could not read Username for 'https://github.com': No such device or address
+fatal: clone of 'https://github.com/org/private-lib' into submodule path '/home/runner/work/app/vendor/lib' failed
+Failed to clone 'vendor/lib' a second time, aborting
+Error: The process '/usr/bin/git' failed with exit code 1

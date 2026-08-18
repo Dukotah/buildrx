@@ -1,0 +1,8 @@
+Run npx playwright test
+Error: browserType.launch: Executable doesn't exist at /home/runner/.cache/ms-playwright/chromium-1140/chrome-linux/chrome
+╔══════════════════════════════════════════════════════════╗
+║ Looks like Playwright Test or Playwright was just installed ║
+║ Please run the following command to download new browsers:  ║
+║     npx playwright install                                  ║
+╚══════════════════════════════════════════════════════════╝
+Error: Process completed with exit code 1.

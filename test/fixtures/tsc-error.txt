@@ -1,0 +1,6 @@
+Run npm run typecheck
+> tsc --noEmit
+src/api/user.ts(42,7): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+src/hooks/useCart.ts(19,3): error TS2769: No overload matches this call.
+Found 2 errors in 2 files.
+Error: Process completed with exit code 2.

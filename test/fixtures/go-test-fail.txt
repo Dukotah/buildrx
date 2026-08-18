@@ -1,0 +1,10 @@
+Run go test ./...
+=== RUN   TestDiscount
+--- FAIL: TestDiscount (0.00s)
+    cart_test.go:22: total() = 100, want 90
+=== RUN   TestCheckout
+--- PASS: TestCheckout (0.01s)
+FAIL	example.com/app/cart	0.007s
+ok  	example.com/app/checkout	0.004s
+FAIL
+Error: Process completed with exit code 1.

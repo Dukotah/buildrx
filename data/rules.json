@@ -1,0 +1,1491 @@
+{
+  "version": "1.0.0",
+  "note": "Failure signatures for CI build logs. Each rule is scored against the log; higher-position matches usually indicate the real failure. Regexes are stored as source strings (compiled case-insensitive, multiline by the engine).",
+  "categories": [
+    "dependencies",
+    "memory",
+    "docker",
+    "tests",
+    "typecheck",
+    "lint",
+    "timeout",
+    "disk",
+    "env",
+    "permissions",
+    "git",
+    "toolchain",
+    "build",
+    "network"
+  ],
+  "rules": [
+    {
+      "id": "npm-missing-lockfile",
+      "title": "npm ci without a lockfile",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.9,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "npm error code EUSAGE",
+        "The `npm ci` command can only install with an existing package-lock\\.json",
+        "npm ERR! code EUSAGE"
+      ],
+      "plainEnglish": "`npm ci` requires a committed package-lock.json (or npm-shrinkwrap.json) and refuses to run without one. Your lockfile is missing from the repo or was gitignored.",
+      "fix": [
+        "Run `npm install` locally to generate package-lock.json",
+        "Commit it: `git add package-lock.json && git commit -m 'add lockfile'`",
+        "Make sure package-lock.json is not listed in .gitignore",
+        "If you cannot commit a lockfile, use `npm install` in CI instead of `npm ci`"
+      ],
+      "docsUrl": "https://docs.npmjs.com/cli/v10/commands/npm-ci"
+    },
+    {
+      "id": "npm-eresolve",
+      "title": "npm ERESOLVE peer dependency conflict",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.88,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "npm error code ERESOLVE",
+        "npm ERR! code ERESOLVE",
+        "ERESOLVE unable to resolve dependency tree",
+        "Could not resolve dependency:"
+      ],
+      "plainEnglish": "npm found two packages that demand incompatible versions of a shared peer dependency and refused to guess. This is npm 7+ being strict about peer deps.",
+      "fix": [
+        "Read the 'Could not resolve dependency' block to see which peer conflicts",
+        "Bump the offending package so its peer range matches, or vice versa",
+        "As a stopgap, install with `npm install --legacy-peer-deps` (records the override in CI)",
+        "Prefer fixing the version in package.json over --force, which can install a broken tree"
+      ],
+      "docsUrl": "https://docs.npmjs.com/cli/v10/commands/npm-install#legacy-peer-deps"
+    },
+    {
+      "id": "npm-integrity-mismatch",
+      "title": "npm integrity checksum mismatch",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "npm error code EINTEGRITY",
+        "npm ERR! code EINTEGRITY",
+        "sha512-[A-Za-z0-9+/=]+ integrity checksum failed",
+        "Integrity check failed"
+      ],
+      "plainEnglish": "The tarball npm downloaded did not match the integrity hash in your lockfile. The lockfile is stale, was edited by hand, or the registry served a different artifact.",
+      "fix": [
+        "Delete node_modules and package-lock.json, then run `npm install` to regenerate a consistent lockfile",
+        "Commit the fresh lockfile",
+        "If it recurs, clear the CI cache — a corrupted cached tarball can cause this",
+        "Confirm every developer uses the same registry (check .npmrc)"
+      ],
+      "docsUrl": "https://docs.npmjs.com/cli/v10/using-npm/logging"
+    },
+    {
+      "id": "npm-404-package",
+      "title": "npm 404 — package not found",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.87,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "npm error code E404",
+        "npm ERR! code E404",
+        "npm error 404 Not Found - GET https://registry\\.npmjs\\.org",
+        "'[^']+' is not in this registry"
+      ],
+      "plainEnglish": "npm asked the registry for a package that does not exist there. Usually a typo, an unpublished/renamed package, or a private package the CI registry cannot see.",
+      "fix": [
+        "Check the package name and version in package.json for typos",
+        "If it is a private/scoped package, configure the registry auth token in CI (.npmrc)",
+        "If the version was unpublished, pin to a version that still exists",
+        "Confirm the registry URL is reachable from CI"
+      ],
+      "docsUrl": "https://docs.npmjs.com/cli/v10/using-npm/registry"
+    },
+    {
+      "id": "node-gyp-build",
+      "title": "node-gyp native build failure",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "gyp ERR! build error",
+        "node-gyp rebuild",
+        "gyp ERR! stack Error: `make` failed",
+        "prebuild-install warn install No prebuilt binaries found"
+      ],
+      "plainEnglish": "A dependency ships native C/C++ code and node-gyp failed to compile it. The build toolchain (python, make, a C compiler) is missing or the wrong version, or there is no prebuilt binary for this platform/Node version.",
+      "fix": [
+        "Install build tooling on the runner: python3, make, g++ (e.g. `apt-get install -y build-essential python3`)",
+        "Pin a Node version the package publishes prebuilds for",
+        "Check the package README for platform requirements",
+        "Consider a pure-JS alternative if native builds are fragile in CI"
+      ],
+      "docsUrl": "https://github.com/nodejs/node-gyp#installation"
+    },
+    {
+      "id": "yarn-lockfile-outofdate",
+      "title": "yarn --frozen-lockfile / --immutable mismatch",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "error Your lockfile needs to be updated, but yarn was run with `--frozen-lockfile`",
+        "YN0028: The lockfile would have been modified by this install, which is explicitly forbidden",
+        "Your lockfile needs to be updated"
+      ],
+      "plainEnglish": "package.json and yarn.lock disagree, and CI ran yarn with --frozen-lockfile / --immutable, which forbids changing the lockfile. Someone edited dependencies without updating yarn.lock.",
+      "fix": [
+        "Run `yarn install` locally so yarn.lock matches package.json",
+        "Commit the updated yarn.lock",
+        "Never hand-edit package.json versions without re-running yarn install",
+        "Yarn Berry uses `--immutable`; classic Yarn uses `--frozen-lockfile`"
+      ],
+      "docsUrl": "https://yarnpkg.com/cli/install"
+    },
+    {
+      "id": "pnpm-lockfile-frozen",
+      "title": "pnpm frozen-lockfile mismatch",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "ERR_PNPM_OUTDATED_LOCKFILE",
+        "Cannot install with \"frozen-lockfile\" because pnpm-lock\\.yaml is not up to date with",
+        "ERR_PNPM_NO_LOCKFILE"
+      ],
+      "plainEnglish": "pnpm ran with a frozen lockfile (the CI default) but pnpm-lock.yaml is out of date with package.json, or is missing entirely.",
+      "fix": [
+        "Run `pnpm install` locally to refresh pnpm-lock.yaml",
+        "Commit the updated pnpm-lock.yaml",
+        "Ensure the lockfile is not gitignored",
+        "To let CI update it (not recommended), pass `--no-frozen-lockfile`"
+      ],
+      "docsUrl": "https://pnpm.io/cli/install#--frozen-lockfile"
+    },
+    {
+      "id": "npm-enoent-file",
+      "title": "npm ENOENT — missing file or directory",
+      "category": "dependencies",
+      "severity": "medium",
+      "confidence": 0.7,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "npm error code ENOENT",
+        "npm ERR! code ENOENT",
+        "npm error enoent ENOENT: no such file or directory, open '.*package\\.json'"
+      ],
+      "plainEnglish": "npm could not find a file it expected — most often package.json is missing because the working directory is wrong for a monorepo or the checkout landed in the wrong place.",
+      "fix": [
+        "Confirm the job's working-directory contains package.json",
+        "For monorepos, `cd` into the package directory before running npm",
+        "Check that the checkout step actually ran before the install step",
+        "Verify the path in the error is the one you expect"
+      ],
+      "docsUrl": "https://docs.npmjs.com/common-errors"
+    },
+    {
+      "id": "pip-no-matching-distribution",
+      "title": "pip: no matching distribution",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "ERROR: Could not find a version that satisfies the requirement",
+        "ERROR: No matching distribution found for",
+        "Could not find a version that satisfies the requirement"
+      ],
+      "plainEnglish": "pip could not find a version of a package matching your constraints for this Python version/platform. Often the pin is too strict, the package name is misspelled, or the wheel does not exist for this Python.",
+      "fix": [
+        "Check the package name and version spec in requirements.txt / pyproject.toml",
+        "Confirm the package supports the Python version CI is using",
+        "Relax an over-tight pin (e.g. `==1.2.3` to `>=1.2,<2`)",
+        "If it is a private package, configure the index URL and credentials"
+      ],
+      "docsUrl": "https://pip.pypa.io/en/stable/topics/dependency-resolution/"
+    },
+    {
+      "id": "pip-resolution-conflict",
+      "title": "pip dependency resolution conflict",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "ERROR: Cannot install .* because these package versions have conflicting dependencies",
+        "ResolutionImpossible",
+        "The conflict is caused by:"
+      ],
+      "plainEnglish": "pip's resolver found two requirements that cannot both be satisfied. The 'conflict is caused by' block lists the packages fighting over a shared dependency.",
+      "fix": [
+        "Read the 'conflict is caused by' section to see the incompatible pins",
+        "Loosen or align the conflicting version constraints",
+        "Consider a lockfile tool (pip-tools, uv, Poetry) to resolve once and pin",
+        "Upgrade one of the packages to a release with compatible dependencies"
+      ],
+      "docsUrl": "https://pip.pypa.io/en/stable/topics/dependency-resolution/"
+    },
+    {
+      "id": "oom-exit-137",
+      "title": "Out of memory — killed (exit 137)",
+      "category": "memory",
+      "severity": "critical",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "exited with code 137",
+        "Killed\\b",
+        "signal: killed",
+        "The operation was canceled\\.\\s*##\\[error\\]The runner has received a shutdown signal"
+      ],
+      "plainEnglish": "Exit code 137 means the process was killed by the OS (SIGKILL), almost always the OOM killer reclaiming memory. Your build or tests used more RAM than the runner has.",
+      "fix": [
+        "Reduce parallelism (e.g. Jest `--maxWorkers=2`, `--runInBand` for a smoke test)",
+        "Lower Node's heap or split the work: `NODE_OPTIONS=--max-old-space-size=4096`",
+        "Use a larger runner if the workload genuinely needs the memory",
+        "Look for a memory leak or an accidentally huge in-memory dataset"
+      ],
+      "docsUrl": "https://docs.github.com/actions/using-github-hosted-runners/about-github-hosted-runners"
+    },
+    {
+      "id": "js-heap-oom",
+      "title": "JavaScript heap out of memory",
+      "category": "memory",
+      "severity": "critical",
+      "confidence": 0.92,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory",
+        "JavaScript heap out of memory",
+        "Ineffective mark-compacts near heap limit"
+      ],
+      "plainEnglish": "V8 hit its heap ceiling and gave up. The Node process tried to allocate past --max-old-space-size, usually during a big build (webpack/tsc) or a test run that accumulates memory.",
+      "fix": [
+        "Raise the ceiling: `NODE_OPTIONS=--max-old-space-size=4096` (or 8192)",
+        "Split large builds or enable incremental/persistent build caching",
+        "For Jest, cap workers with `--maxWorkers=50%` to reduce peak memory",
+        "Profile for a leak if raising the limit only delays the crash"
+      ],
+      "docsUrl": "https://nodejs.org/api/cli.html#--max-old-space-sizesize-in-mebibytes"
+    },
+    {
+      "id": "docker-copy-missing",
+      "title": "Dockerfile COPY: file not found",
+      "category": "docker",
+      "severity": "high",
+      "confidence": 0.88,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "COPY failed: file not found in build context or excluded by \\.dockerignore",
+        "failed to compute cache key: .* not found",
+        "\"/[^\"]+\": not found",
+        "lstat .*: no such file or directory"
+      ],
+      "plainEnglish": "A COPY/ADD instruction referenced a path that is not in the build context, or it was excluded by .dockerignore. Docker only sees files inside the context directory you pass to `docker build`.",
+      "fix": [
+        "Confirm the source path exists relative to the build context (the last arg to `docker build`)",
+        "Check .dockerignore is not excluding the file",
+        "In CI, make sure the file was generated/checked out before the build step",
+        "Remember COPY paths are relative to the context root, not the Dockerfile location"
+      ],
+      "docsUrl": "https://docs.docker.com/reference/dockerfile/#copy"
+    },
+    {
+      "id": "docker-daemon-not-running",
+      "title": "Docker daemon not reachable",
+      "category": "docker",
+      "severity": "high",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Cannot connect to the Docker daemon at unix:///var/run/docker\\.sock",
+        "Is the docker daemon running\\?",
+        "error during connect: .* dockerDesktopLinuxEngine"
+      ],
+      "plainEnglish": "The Docker CLI could not reach the daemon. On CI this means Docker is not started, the socket is not mounted, or the runner does not provide a Docker service.",
+      "fix": [
+        "Ensure the runner has Docker available (GitHub-hosted ubuntu runners do; some self-hosted do not)",
+        "For Docker-in-Docker, add the `docker` service / privileged executor",
+        "Start the daemon before the build step if you manage it yourself",
+        "Check the user is in the `docker` group on self-hosted runners"
+      ],
+      "docsUrl": "https://docs.docker.com/engine/daemon/"
+    },
+    {
+      "id": "docker-rate-limit",
+      "title": "Docker Hub pull rate limit",
+      "category": "docker",
+      "severity": "high",
+      "confidence": 0.9,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "toomanyrequests: You have reached your pull rate limit",
+        "You have reached your pull rate limit\\. You may increase the limit by authenticating",
+        "429 Too Many Requests - Server message: toomanyrequests"
+      ],
+      "plainEnglish": "Docker Hub throttled anonymous image pulls from this runner's shared IP. CI runners hit the anonymous pull limit quickly because the IP is shared with everyone else on the platform.",
+      "fix": [
+        "Authenticate to Docker Hub before pulling (`docker login` with a token) to raise the limit",
+        "Mirror base images to GHCR / your own registry and pull from there",
+        "Cache/pin base images so you pull less often",
+        "Consider a paid Docker Hub plan for high-volume pipelines"
+      ],
+      "docsUrl": "https://docs.docker.com/docker-hub/usage/"
+    },
+    {
+      "id": "docker-exec-format",
+      "title": "exec format error (wrong architecture)",
+      "category": "docker",
+      "severity": "high",
+      "confidence": 0.82,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "exec .*: exec format error",
+        "exec user process caused: exec format error",
+        "standard_init_linux\\.go:\\d+: exec user process caused: exec format error",
+        "rosetta error"
+      ],
+      "plainEnglish": "The binary or image was built for a different CPU architecture than the runner (e.g. an arm64 image on an amd64 runner). The kernel cannot execute a binary of the wrong architecture.",
+      "fix": [
+        "Build multi-arch images with `docker buildx build --platform linux/amd64,linux/arm64`",
+        "Pull/build the image for the runner's architecture",
+        "If cross-building, register QEMU: `docker run --privileged tonistiigi/binfmt --install all`",
+        "Check the FROM base image tag isn't pinned to the wrong arch"
+      ],
+      "docsUrl": "https://docs.docker.com/build/building/multi-platform/"
+    },
+    {
+      "id": "docker-no-space",
+      "title": "Docker build: no space left on device",
+      "category": "docker",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "write .*: no space left on device",
+        "failed to register layer: .* no space left on device",
+        "Error processing tar file\\(exit status 1\\): write .* no space left on device"
+      ],
+      "plainEnglish": "The runner's disk filled up while writing image layers. Docker layer caches, large build contexts, and prior job artifacts eat the small default runner disk fast.",
+      "fix": [
+        "Free space before building: `docker system prune -af` and remove unused caches",
+        "On GitHub runners, delete large preinstalled toolchains you don't need",
+        "Add a `.dockerignore` so the build context isn't gigabytes",
+        "Use multi-stage builds to keep the final image (and layers) small"
+      ],
+      "docsUrl": "https://docs.docker.com/engine/manage-resources/pruning/"
+    },
+    {
+      "id": "disk-no-space",
+      "title": "No space left on device",
+      "category": "disk",
+      "severity": "high",
+      "confidence": 0.75,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "ENOSPC: no space left on device",
+        "No space left on device",
+        "gzip: stdout: No space left on device"
+      ],
+      "plainEnglish": "The runner ran out of disk. Big node_modules, caches, generated artifacts, or Docker layers exhausted the (fairly small) default runner disk.",
+      "fix": [
+        "Prune caches and remove large unused directories before the heavy step",
+        "On GitHub-hosted runners, free space by removing preinstalled SDKs you don't use",
+        "Clean up build artifacts between stages",
+        "If genuinely needed, move to a larger runner or attach more disk"
+      ],
+      "docsUrl": "https://docs.github.com/actions/using-github-hosted-runners/about-github-hosted-runners"
+    },
+    {
+      "id": "jest-test-failed",
+      "title": "Jest test suite failed",
+      "category": "tests",
+      "severity": "high",
+      "confidence": 0.9,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Tests:\\s+\\d+ failed",
+        "FAIL (?:src|tests?|__tests__)/.*",
+        "● .* › .*",
+        "Test Suites: \\d+ failed"
+      ],
+      "plainEnglish": "Jest reported failing tests. The build itself worked — assertions did not. The failing test names appear after each `●` and the `FAIL` lines point at the files.",
+      "fix": [
+        "Open the failing test files listed after `FAIL`",
+        "Read the `●` blocks for the expected-vs-received diff",
+        "Reproduce locally with `npx jest <file> -t \"<test name>\"`",
+        "If it only fails in CI, suspect timezone, locale, snapshot staleness, or test ordering"
+      ],
+      "docsUrl": "https://jestjs.io/docs/cli"
+    },
+    {
+      "id": "vitest-test-failed",
+      "title": "Vitest test failure",
+      "category": "tests",
+      "severity": "high",
+      "confidence": 0.9,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "FAIL .*\\.(?:test|spec)\\.[jt]sx?",
+        "Test Files\\s+\\d+ failed",
+        "⎯⎯⎯⎯⎯⎯⎯ Failed Tests \\d+",
+        "AssertionError: "
+      ],
+      "plainEnglish": "Vitest reported failing test files. The failing files are listed under `FAIL`, and each assertion failure shows an expected-vs-actual diff.",
+      "fix": [
+        "Open the files under `FAIL` and read the AssertionError diffs",
+        "Reproduce locally: `npx vitest run <file>`",
+        "Check for stale snapshots — update deliberately with `vitest -u` only after verifying",
+        "Watch for environment differences (jsdom vs node, timezone)"
+      ],
+      "docsUrl": "https://vitest.dev/guide/cli.html"
+    },
+    {
+      "id": "pytest-test-failed",
+      "title": "pytest failures",
+      "category": "tests",
+      "severity": "high",
+      "confidence": 0.9,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "= FAILURES =",
+        "^FAILED [^\\n]*::[^\\n]* - ",
+        "\\d+ failed(?:, \\d+ passed)?(?:, \\d+ skipped)?(?:, \\d+ warnings?)? in [\\d.]+s",
+        "^E\\s+assert "
+      ],
+      "plainEnglish": "pytest reported failing tests. The `FAILED` lines name each failing test as `path::test_name`, and the `FAILURES` section shows the assertion and traceback.",
+      "fix": [
+        "Look at the `FAILED path::test` lines for the exact failing tests",
+        "Re-run one locally: `pytest path::test_name -x -vv`",
+        "Read the `E   assert ...` line for the failed assertion",
+        "If CI-only, check fixtures, env vars, and database/service availability"
+      ],
+      "docsUrl": "https://docs.pytest.org/en/stable/how-to/output.html"
+    },
+    {
+      "id": "rspec-test-failed",
+      "title": "RSpec examples failed",
+      "category": "tests",
+      "severity": "high",
+      "confidence": 0.88,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "\\d+ examples?, \\d+ failures?",
+        "Failed examples:",
+        "rspec \\./spec/.*:\\d+ #"
+      ],
+      "plainEnglish": "RSpec reported failing examples. The 'Failed examples:' section lists rerun commands (`rspec ./spec/...:line`) for each failure.",
+      "fix": [
+        "Copy a `rspec ./spec/...:line` command from 'Failed examples:' and run it locally",
+        "Read the failure/backtrace above each failing example",
+        "Check for order dependence: `rspec --seed <seed>` reproduces the CI ordering",
+        "Confirm the test DB was migrated and seeded"
+      ],
+      "docsUrl": "https://rspec.info/documentation/"
+    },
+    {
+      "id": "go-test-failed",
+      "title": "go test failures",
+      "category": "tests",
+      "severity": "high",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "^--- FAIL: ",
+        "^FAIL\\t[^\\n]+[ \\t][\\d.]+s",
+        "^ +[^ \\n]*_test\\.go:\\d+: "
+      ],
+      "plainEnglish": "`go test` reported failing tests. Each `--- FAIL: TestName` is a failing test, and the `_test.go:line:` lines point at the assertion that failed.",
+      "fix": [
+        "Run the specific test: `go test -run TestName ./pkg/...`",
+        "Add `-v` for verbose output and `-race` if you suspect a data race",
+        "Read the `_test.go:line:` messages for the failed check",
+        "For flaky tests, run `go test -count=10` to reproduce"
+      ],
+      "docsUrl": "https://pkg.go.dev/testing"
+    },
+    {
+      "id": "mocha-test-failed",
+      "title": "Mocha test failures",
+      "category": "tests",
+      "severity": "high",
+      "confidence": 0.82,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "\\d+ passing",
+        "\\d+ failing",
+        "^\\s+\\d+\\) .*:$",
+        "AssertionError \\[ERR_ASSERTION\\]"
+      ],
+      "plainEnglish": "Mocha reported failing tests (the 'N failing' summary is non-zero). Each numbered block names a failing test and shows the assertion error.",
+      "fix": [
+        "Scroll to the numbered `1) suite test:` blocks for each failure",
+        "Read the AssertionError to see expected vs actual",
+        "Reproduce locally with `npx mocha --grep \"<test title>\"`",
+        "Check for unhandled promise rejections that fail unrelated tests"
+      ],
+      "docsUrl": "https://mochajs.org/#command-line-usage"
+    },
+    {
+      "id": "phpunit-test-failed",
+      "title": "PHPUnit failures",
+      "category": "tests",
+      "severity": "high",
+      "confidence": 0.82,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "FAILURES!",
+        "Tests: \\d+, Assertions: \\d+, Failures: \\d+",
+        "There (?:was|were) \\d+ failures?:"
+      ],
+      "plainEnglish": "PHPUnit reported failing tests. The summary line shows how many failed, and each numbered failure lists the test method and the assertion that broke.",
+      "fix": [
+        "Read the numbered failure list for the failing test methods",
+        "Run one method: `vendor/bin/phpunit --filter testMethodName`",
+        "Check the assertion diff for expected vs actual",
+        "Confirm services/DB the tests depend on are available in CI"
+      ],
+      "docsUrl": "https://docs.phpunit.de/en/main/textui.html"
+    },
+    {
+      "id": "tsc-type-error",
+      "title": "TypeScript compile error",
+      "category": "typecheck",
+      "severity": "high",
+      "confidence": 0.9,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "error TS\\d{4}: ",
+        "Found \\d+ errors? in ",
+        "^\\S+\\.tsx?\\(\\d+,\\d+\\): error TS\\d+"
+      ],
+      "plainEnglish": "`tsc` found type errors and failed the build. Each `error TSxxxx` line is a distinct type error with a file:line:col location.",
+      "fix": [
+        "Find the FIRST `error TSxxxx` line — fixing it often clears cascading errors",
+        "Reproduce locally with `npx tsc --noEmit`",
+        "If it's a dependency's types, check @types versions match the library",
+        "Do not paper over with `any` unless you understand the type it's hiding"
+      ],
+      "docsUrl": "https://www.typescriptlang.org/docs/handbook/compiler-options.html"
+    },
+    {
+      "id": "eslint-error-wall",
+      "title": "ESLint errors",
+      "category": "lint",
+      "severity": "medium",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "\\d+ problems? \\(\\d+ errors?, \\d+ warnings?\\)",
+        "✖ \\d+ problems?",
+        "^ +\\d+:\\d+ +error +[^\\n]+ [a-z-]+/[a-z-]+$",
+        "error +[^\\n]{1,200} @typescript-eslint/"
+      ],
+      "plainEnglish": "ESLint reported errors and exited non-zero. The `N problems (E errors, W warnings)` summary is the count; each `line:col error message rule-id` points at a violation.",
+      "fix": [
+        "Auto-fix the mechanical ones: `npx eslint . --fix`",
+        "Read the rule-id at the end of each error to understand the rule",
+        "Fix or (deliberately) disable a specific rule inline if it's a false positive",
+        "Run `npx eslint .` locally to see the same output"
+      ],
+      "docsUrl": "https://eslint.org/docs/latest/use/command-line-interface"
+    },
+    {
+      "id": "prettier-check-failed",
+      "title": "Prettier formatting check failed",
+      "category": "lint",
+      "severity": "low",
+      "confidence": 0.75,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "\\[warn\\] Code style issues found in \\d+ files?",
+        "Code style issues found in the above file",
+        "Forgot to run Prettier\\?"
+      ],
+      "plainEnglish": "Prettier ran in check mode and found unformatted files. Nothing is broken — the code just isn't formatted the way `prettier --check` expects.",
+      "fix": [
+        "Run `npx prettier --write .` and commit the result",
+        "Add a pre-commit hook so this never reaches CI again",
+        "Match the Prettier version in CI to your local version to avoid churn",
+        "Confirm .prettierignore covers generated files"
+      ],
+      "docsUrl": "https://prettier.io/docs/en/cli"
+    },
+    {
+      "id": "ruff-lint-failed",
+      "title": "Ruff / flake8 lint errors",
+      "category": "lint",
+      "severity": "low",
+      "confidence": 0.72,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Found \\d+ errors?\\.",
+        "^\\S+\\.py:\\d+:\\d+: [A-Z]\\d+ ",
+        "flake8.*\\.py:\\d+:\\d+: [EWF]\\d+"
+      ],
+      "plainEnglish": "A Python linter (Ruff or flake8) flagged style/lint violations. Each line is `file:line:col: CODE message` where the code identifies the rule.",
+      "fix": [
+        "Auto-fix with `ruff check --fix .` (Ruff) where safe",
+        "Look up the rule code (e.g. E501 line too long) to understand it",
+        "Silence a specific false positive with `# noqa: CODE` sparingly",
+        "Run the linter locally to match CI output"
+      ],
+      "docsUrl": "https://docs.astral.sh/ruff/"
+    },
+    {
+      "id": "job-timeout",
+      "title": "Job timed out",
+      "category": "timeout",
+      "severity": "high",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "The job running on runner .* has exceeded the maximum execution time",
+        "##\\[error\\]The operation was canceled\\.",
+        "Timeout .* exceeded",
+        "ERROR: Job failed: execution took longer than",
+        "Too long with no output \\(exceeded"
+      ],
+      "plainEnglish": "The job (or a step) ran past its time limit and CI cancelled it. Either the work genuinely takes too long, or something hung waiting on input/network with no output.",
+      "fix": [
+        "Find the last thing that printed before the cancel — that's where it hung",
+        "Add/raise a sensible `timeout-minutes` only after you know it's not a hang",
+        "Look for a process waiting on stdin, a missing service, or an infinite retry loop",
+        "Parallelize or cache slow steps to fit the limit"
+      ],
+      "docsUrl": "https://docs.github.com/actions/using-jobs/using-conditions-to-control-job-execution"
+    },
+    {
+      "id": "no-output-timeout",
+      "title": "No output received — timeout",
+      "category": "timeout",
+      "severity": "high",
+      "confidence": 0.78,
+      "ciSystems": ["circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Too long with no output \\(exceeded \\d+m\\d+s\\): context deadline exceeded",
+        "No output has been received in the last \\d+ minutes",
+        "Received cancel signal, terminating"
+      ],
+      "plainEnglish": "CircleCI/Jenkins-style 'no output' timeout: a step produced no logs for too long and was killed. Usually a hang, a silent long-running task, or a process waiting on input.",
+      "fix": [
+        "Make the slow step emit progress so it isn't seen as hung",
+        "Check for a prompt waiting on stdin (add a non-interactive flag)",
+        "If the task is legitimately long and quiet, raise the no-output timeout",
+        "Confirm any service the step waits on actually comes up"
+      ],
+      "docsUrl": "https://circleci.com/docs/configuration-reference/#no_output_timeout"
+    },
+    {
+      "id": "missing-env-secret",
+      "title": "Missing environment variable / secret",
+      "category": "env",
+      "severity": "high",
+      "confidence": 0.7,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "(?:Missing|Undefined|Required) (?:environment variable|env var|secret) '?[A-Z][A-Z0-9_]+",
+        "[A-Z][A-Z0-9_]{2,40}: unbound variable",
+        "Error: Input required and not supplied:",
+        "KeyError: '[A-Z][A-Z0-9_]+'"
+      ],
+      "plainEnglish": "The build referenced an environment variable or secret that wasn't set. In CI this usually means a repository/organization secret is missing, misnamed, or not exposed to this job (e.g. secrets aren't available to PRs from forks).",
+      "fix": [
+        "Add the missing secret in the repo/org settings and reference it in the workflow env",
+        "Check for a typo between the workflow name and the code's expected name",
+        "Remember: secrets are NOT passed to workflows triggered by forked-PR events by default",
+        "For `set -u` scripts, provide a default or guard the variable"
+      ],
+      "docsUrl": "https://docs.github.com/actions/security-guides/using-secrets-in-github-actions"
+    },
+    {
+      "id": "permission-denied",
+      "title": "Permission denied",
+      "category": "permissions",
+      "severity": "medium",
+      "confidence": 0.72,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Permission denied\\b",
+        "EACCES: permission denied",
+        "/bin/sh: \\d+: .*: Permission denied",
+        "bash: .*: Permission denied"
+      ],
+      "plainEnglish": "A command couldn't run because of filesystem permissions — most often a script that isn't executable, or writing to a directory the CI user doesn't own.",
+      "fix": [
+        "Make scripts executable and commit the bit: `chmod +x script.sh` then `git update-index --chmod=+x script.sh`",
+        "Run the command via the interpreter (`bash script.sh`) instead of relying on the +x bit",
+        "Write to a directory the job user owns (avoid system paths without sudo)",
+        "For EACCES on npm global installs, prefer npx or a user-owned prefix"
+      ],
+      "docsUrl": "https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions"
+    },
+    {
+      "id": "git-lfs-fail",
+      "title": "Git LFS checkout failure",
+      "category": "git",
+      "severity": "medium",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "This repository is over its data quota",
+        "batch response: This repository is over its data quota",
+        "Error downloading object: .* \\(smudge filter lfs failed\\)",
+        "git-lfs: command not found"
+      ],
+      "plainEnglish": "Git LFS failed while fetching large files — either the LFS bandwidth/storage quota is exhausted, git-lfs isn't installed on the runner, or the smudge filter errored.",
+      "fix": [
+        "If over quota, purchase more LFS data or reduce LFS usage",
+        "Install git-lfs on the runner and run `git lfs install`",
+        "In actions/checkout, set `lfs: true` to fetch LFS objects",
+        "For flaky smudge errors, retry the LFS fetch"
+      ],
+      "docsUrl": "https://docs.github.com/repositories/working-with-files/managing-large-files"
+    },
+    {
+      "id": "git-submodule-fail",
+      "title": "Git submodule fetch failure",
+      "category": "git",
+      "severity": "medium",
+      "confidence": 0.78,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "fatal: could not read Username for 'https://github\\.com': No such device or address",
+        "Failed to clone '.*' a second time, aborting",
+        "fatal: clone of '.*' into submodule path '.*' failed",
+        "No url found for submodule path"
+      ],
+      "plainEnglish": "A git submodule couldn't be cloned. Usually the submodule is a private repo the CI token can't read, or the submodule URL/credentials are wrong.",
+      "fix": [
+        "In actions/checkout, set `submodules: true` (or `recursive`) and provide a token with access",
+        "For private submodules, use a PAT/deploy key with read access to that repo",
+        "Check .gitmodules URLs use a form the CI credentials can authenticate",
+        "Convert https submodule URLs to ssh (or vice versa) to match your auth"
+      ],
+      "docsUrl": "https://github.com/actions/checkout#checkout-submodules"
+    },
+    {
+      "id": "git-detached-shallow",
+      "title": "Git shallow-clone / detached-HEAD failure",
+      "category": "git",
+      "severity": "low",
+      "confidence": 0.7,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "fatal: reference is not a tree:",
+        "fatal: no such branch: ",
+        "unknown revision or path not in the working tree",
+        "shallow update not allowed"
+      ],
+      "plainEnglish": "A git command needed history or a ref that the shallow CI checkout didn't fetch. actions/checkout defaults to depth 1, so tags, older commits, and full history aren't present.",
+      "fix": [
+        "Fetch full history in checkout: `fetch-depth: 0`",
+        "Fetch the specific ref/tag you need before using it",
+        "Tools that diff against a base branch (release-please, semantic-release) usually need full depth",
+        "Avoid assuming tags are present on a shallow clone"
+      ],
+      "docsUrl": "https://github.com/actions/checkout#fetch-all-history-for-all-tags-and-branches"
+    },
+    {
+      "id": "setup-node-version",
+      "title": "setup-node: version not found",
+      "category": "toolchain",
+      "severity": "medium",
+      "confidence": 0.82,
+      "ciSystems": ["github-actions"],
+      "matchers": [
+        "Unable to find Node version '.*' for platform",
+        "Could not find a version that satisfies the requirement node",
+        "Attempting to download .*node.*\\.\\.\\..*Not found"
+      ],
+      "plainEnglish": "actions/setup-node couldn't resolve the Node version you asked for. The version string doesn't match any release, or the matrix value is malformed (e.g. quoting a float that lost a digit).",
+      "fix": [
+        "Use a valid version spec: `node-version: 22` or `22.x` (quote it to keep trailing zeros: `'22.0'`)",
+        "Check the version actually exists in the Node release list",
+        "Prefer `.nvmrc` + `node-version-file` for a single source of truth",
+        "Avoid unquoted YAML numbers like `20.10` which YAML reads as `20.1`"
+      ],
+      "docsUrl": "https://github.com/actions/setup-node#supported-version-syntax"
+    },
+    {
+      "id": "setup-python-version",
+      "title": "setup-python: version not found",
+      "category": "toolchain",
+      "severity": "medium",
+      "confidence": 0.82,
+      "ciSystems": ["github-actions"],
+      "matchers": [
+        "Version .* was not found in the local cache",
+        "The version '.*' with architecture '.*' was not found",
+        "Could not find a Python version matching"
+      ],
+      "plainEnglish": "actions/setup-python couldn't find the requested Python version. Common cause: an unquoted `3.10` in YAML becomes `3.1`, or the patch/version simply isn't published for the runner.",
+      "fix": [
+        "Quote the version so YAML keeps the zero: `python-version: '3.10'` (not `3.10`)",
+        "Use a version that setup-python publishes for the runner OS",
+        "For a range, use `'3.12'` or a `.python-version` file",
+        "Check the setup-python 'versions manifest' for availability"
+      ],
+      "docsUrl": "https://github.com/actions/setup-python#specifying-a-python-version"
+    },
+    {
+      "id": "gradle-daemon-fail",
+      "title": "Gradle build failure",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "FAILURE: Build failed with an exception\\.",
+        "> Task :.* FAILED",
+        "What went wrong:",
+        "Execution failed for task ':.*'"
+      ],
+      "plainEnglish": "Gradle failed a task. The 'What went wrong' section names the failing task and the underlying cause (compile error, test failure, missing dependency, or a daemon/memory issue).",
+      "fix": [
+        "Read the 'What went wrong' block for the specific failing task and cause",
+        "Re-run with `--stacktrace` (or `--info`) for the full error",
+        "For daemon/memory issues, set `org.gradle.jvmargs=-Xmx4g` in gradle.properties",
+        "Reproduce locally with the same `./gradlew` command"
+      ],
+      "docsUrl": "https://docs.gradle.org/current/userguide/command_line_interface.html"
+    },
+    {
+      "id": "maven-build-fail",
+      "title": "Maven build failure",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "\\[ERROR\\] BUILD FAILURE",
+        "\\[ERROR\\] Failed to execute goal ",
+        "BUILD FAILURE",
+        "Could not resolve dependencies for project"
+      ],
+      "plainEnglish": "Maven failed a goal. The `[ERROR] Failed to execute goal` line names the plugin/goal, and 'Could not resolve dependencies' means an artifact wasn't found in the configured repositories.",
+      "fix": [
+        "Read the `Failed to execute goal` line for the plugin and phase that failed",
+        "For dependency resolution errors, check the coordinates and repository config in pom.xml / settings.xml",
+        "Re-run with `-e -X` for a full stack trace",
+        "Confirm private-repo credentials are configured in CI"
+      ],
+      "docsUrl": "https://maven.apache.org/guides/mini/guide-configuring-maven.html"
+    },
+    {
+      "id": "cargo-build-fail",
+      "title": "Cargo build error",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "error\\[E\\d{4}\\]: ",
+        "error: could not compile `.*` due to ",
+        "^error: aborting due to \\d+ previous errors?"
+      ],
+      "plainEnglish": "The Rust compiler reported errors and cargo aborted. Each `error[Exxxx]` is a distinct compile error with a code you can look up via `rustc --explain`.",
+      "fix": [
+        "Fix the FIRST `error[Exxxx]` — later errors are often cascades",
+        "Run `rustc --explain E<code>` for a detailed explanation",
+        "Reproduce locally with `cargo build` on the same toolchain (check rust-toolchain.toml)",
+        "For edition/feature mismatches, align the toolchain version with CI"
+      ],
+      "docsUrl": "https://doc.rust-lang.org/cargo/commands/cargo-build.html"
+    },
+    {
+      "id": "go-build-fail",
+      "title": "Go build/compile error",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "^\\S+\\.go:\\d+:\\d+: .*(?:undefined|cannot use|expected|imported and not used)",
+        "go: cannot find main module",
+        "build constraints exclude all Go files",
+        "missing go\\.sum entry for module"
+      ],
+      "plainEnglish": "The Go compiler failed. Common causes: a compile error at `file.go:line:col`, a missing go.sum entry (dependency not tidied), or running outside a module.",
+      "fix": [
+        "For 'missing go.sum entry', run `go mod tidy` and commit go.mod/go.sum",
+        "Fix compile errors at the `file.go:line:col` locations",
+        "For 'cannot find main module', ensure go.mod exists and the working dir is right",
+        "Run `go build ./...` locally on the same Go version"
+      ],
+      "docsUrl": "https://go.dev/ref/mod"
+    },
+    {
+      "id": "webpack-build-fail",
+      "title": "webpack build error",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.78,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Module not found: Error: Can't resolve '.*'",
+        "ERROR in \\./.*",
+        "Module build failed"
+      ],
+      "plainEnglish": "webpack failed to build the bundle. 'Module not found: Can't resolve X' means an import path is wrong or a dependency isn't installed; 'Module build failed' points at a loader (Babel/ts-loader) rejecting a file.",
+      "fix": [
+        "For 'Can't resolve', check the import path's case and that the package is in dependencies",
+        "Case matters on Linux CI even if it worked on macOS/Windows — verify exact filenames",
+        "For loader errors, read the syntax/type error the loader reported",
+        "Confirm the dependency is in `dependencies`, not just `devDependencies`, if needed at runtime"
+      ],
+      "docsUrl": "https://webpack.js.org/concepts/module-resolution/"
+    },
+    {
+      "id": "vite-build-fail",
+      "title": "Vite build error",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.78,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "\\[vite\\]: Rollup failed to resolve import ",
+        "Could not resolve \".*\" from ",
+        "\\[commonjs--resolver\\] .* Unexpected token"
+      ],
+      "plainEnglish": "Vite's Rollup-based build could not resolve an import or hit a transform error. 'Rollup failed to resolve import' means a path/package is missing; a transform error points at bad syntax in a file.",
+      "fix": [
+        "Verify the failing import path (exact case) and that the package is installed",
+        "If it's an external you don't want bundled, add it to build.rollupOptions.external",
+        "Check tsconfig path aliases are mirrored in vite.config resolve.alias",
+        "Reproduce with `npx vite build` locally"
+      ],
+      "docsUrl": "https://vite.dev/guide/build.html"
+    },
+    {
+      "id": "next-build-fail",
+      "title": "Next.js build failure",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.76,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Failed to compile\\.",
+        "Error occurred prerendering page ",
+        "Type error: .*\\.tsx?:\\d+:\\d+",
+        "> Build error occurred"
+      ],
+      "plainEnglish": "`next build` failed — either a type/lint error ('Failed to compile'), or a runtime error while prerendering a page (a component threw during static generation).",
+      "fix": [
+        "For prerender errors, find the named page and guard against undefined data at build time",
+        "For 'Failed to compile', fix the reported type/ESLint error",
+        "Data fetching in generateStaticParams/getStaticProps must not throw for build-time pages",
+        "Reproduce with `next build` locally"
+      ],
+      "docsUrl": "https://nextjs.org/docs/messages"
+    },
+    {
+      "id": "network-connection-reset",
+      "title": "Network error / connection reset during download",
+      "category": "network",
+      "severity": "medium",
+      "confidence": 0.65,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "ECONNRESET",
+        "ETIMEDOUT",
+        "getaddrinfo (?:ENOTFOUND|EAI_AGAIN)",
+        "Connection reset by peer",
+        "curl: \\(\\d+\\) .*(?:Could not resolve host|Connection timed out)"
+      ],
+      "plainEnglish": "A network request failed mid-flight — DNS lookup failed, the connection reset, or a download timed out. Often a transient registry/CDN blip, sometimes a firewall or proxy in a locked-down runner.",
+      "fix": [
+        "Retry the step — transient network errors often pass on a re-run",
+        "Add a retry wrapper around flaky downloads (nick-fields/retry action, or a bash loop)",
+        "If it's consistent, check runner egress / proxy / firewall rules for that host",
+        "Pin/cache dependencies so a flaky registry doesn't gate the build"
+      ],
+      "docsUrl": "https://docs.github.com/actions/using-github-hosted-runners/about-github-hosted-runners"
+    },
+    {
+      "id": "ssl-cert-error",
+      "title": "TLS/SSL certificate error",
+      "category": "network",
+      "severity": "medium",
+      "confidence": 0.7,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "SELF_SIGNED_CERT_IN_CHAIN",
+        "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+        "SSL certificate problem: (?:unable to get local issuer certificate|self signed certificate)",
+        "CERTIFICATE_VERIFY_FAILED"
+      ],
+      "plainEnglish": "A TLS handshake failed certificate verification. Common in corporate networks with a proxy that re-signs traffic, or when a required CA bundle isn't installed on the runner.",
+      "fix": [
+        "Install the corporate/root CA on the runner and point tools at it (NODE_EXTRA_CA_CERTS, REQUESTS_CA_BUNDLE)",
+        "Do NOT globally disable TLS verification — it hides real MITM risks",
+        "For self-hosted runners behind a proxy, configure the proxy CA properly",
+        "Confirm system time is correct — a skewed clock can fail cert validation"
+      ],
+      "docsUrl": "https://nodejs.org/api/cli.html#node_extra_ca_certsfile"
+    },
+    {
+      "id": "command-not-found",
+      "title": "command not found",
+      "category": "toolchain",
+      "severity": "medium",
+      "confidence": 0.68,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "(?:command not found|not found): [a-zA-Z][\\w.-]+",
+        "^/bin/(?:sh|bash): \\d+: [\\w./-]+: not found",
+        "'[a-zA-Z][\\w.-]+' is not recognized as an internal or external command"
+      ],
+      "plainEnglish": "The shell tried to run a program that isn't on PATH. The tool wasn't installed on the runner, wasn't added to PATH, or a setup step that installs it didn't run.",
+      "fix": [
+        "Install the missing tool in a step before it's used",
+        "If it was installed to a custom dir, add that dir to PATH (`echo \"$DIR\" >> $GITHUB_PATH`)",
+        "For npm/yarn bin scripts, invoke via `npx <tool>` or the package script",
+        "Check the setup action for that tool actually ran and succeeded"
+      ],
+      "docsUrl": "https://docs.github.com/actions/using-workflows/workflow-commands-for-github-actions#adding-a-system-path"
+    },
+    {
+      "id": "exit-code-1-generic",
+      "title": "Process exited with code 1",
+      "category": "build",
+      "severity": "medium",
+      "confidence": 0.35,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Process completed with exit code 1\\.",
+        "##\\[error\\]Process completed with exit code 1",
+        "The command \".*\" exited with 1\\.",
+        "ERROR: Job failed: exit code 1"
+      ],
+      "plainEnglish": "A command exited non-zero (1) but didn't emit a signature we recognize more specifically. This is the generic failure marker — the real cause is in the lines just above it.",
+      "fix": [
+        "Scroll UP from this line — the actual error message is right before the exit-code report",
+        "Identify which command in the step returned 1",
+        "Re-run that exact command locally to see the full error",
+        "Add `set -x` to the script to see which command failed"
+      ],
+      "docsUrl": "https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions#exit-codes-and-statuses",
+      "noise": true
+    },
+    {
+      "id": "npm-warn-noise",
+      "title": "npm warnings (informational)",
+      "category": "dependencies",
+      "severity": "low",
+      "confidence": 0.1,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "npm WARN deprecated ",
+        "npm warn deprecated ",
+        "npm WARN EBADENGINE"
+      ],
+      "plainEnglish": "These are npm warnings, not errors. Deprecation and engine warnings are noise that appears in almost every install and rarely cause the failure — they're downweighted so they don't mask the real cause.",
+      "fix": [
+        "These usually aren't your build failure — keep looking for an actual error",
+        "Address deprecations opportunistically by upgrading the flagged packages",
+        "EBADENGINE warnings mean a package prefers a different Node version; align if convenient"
+      ],
+      "docsUrl": "https://docs.npmjs.com/cli/v10/using-npm/logging",
+      "noise": true
+    },
+    {
+      "id": "deprecation-warning-noise",
+      "title": "Deprecation warnings (informational)",
+      "category": "toolchain",
+      "severity": "low",
+      "confidence": 0.1,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "\\[DEP\\d{4}\\] DeprecationWarning",
+        "DeprecationWarning: ",
+        "Node\\.js \\d+ actions are deprecated"
+      ],
+      "plainEnglish": "Deprecation warnings are informational and almost never the failure. They're downweighted so a real error further down wins the diagnosis.",
+      "fix": [
+        "These are not the failure — keep scanning for an actual error",
+        "Plan to migrate off the deprecated API before it's removed",
+        "For 'Node.js actions are deprecated', bump the action to a newer major version"
+      ],
+      "docsUrl": "https://nodejs.org/api/deprecations.html",
+      "noise": true
+    },
+    {
+      "id": "esm-cjs-require",
+      "title": "ESM/CJS interop error (ERR_REQUIRE_ESM)",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.82,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Error \\[ERR_REQUIRE_ESM\\]",
+        "require\\(\\) of ES Module .* not supported",
+        "Cannot use import statement outside a module",
+        "ERR_UNKNOWN_FILE_EXTENSION"
+      ],
+      "plainEnglish": "A CommonJS `require()` tried to load an ES-module-only package (or vice versa). A dependency went ESM-only and your code/config still uses require, or your project's module type is misconfigured.",
+      "fix": [
+        "Switch the importing file to `import` syntax, or use dynamic `await import()`",
+        "Set `\"type\": \"module\"` in package.json if the project is ESM",
+        "Pin the dependency to its last CommonJS release if you can't migrate yet",
+        "For ts-node/Jest, configure the ESM transform (ts-jest ESM preset, or `--experimental-vm-modules`)"
+      ],
+      "docsUrl": "https://nodejs.org/api/esm.html#interoperability-with-commonjs"
+    },
+    {
+      "id": "module-not-found-node",
+      "title": "Cannot find module (Node runtime)",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.78,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Error: Cannot find module '.*'",
+        "Cannot find module '.*' from '.*'",
+        "MODULE_NOT_FOUND"
+      ],
+      "plainEnglish": "Node couldn't resolve a module at runtime. Either a dependency isn't installed (missing from package.json or install skipped), or a relative import path is wrong — including a case mismatch that only bites on Linux.",
+      "fix": [
+        "Add the package to dependencies and reinstall if it's a third-party module",
+        "For a local import, check the path and EXACT filename case (Linux CI is case-sensitive)",
+        "Confirm the install step ran before the step that needs the module",
+        "If it's a build output, ensure the build step produced it before use"
+      ],
+      "docsUrl": "https://nodejs.org/api/modules.html#modules_all_together"
+    },
+    {
+      "id": "python-import-error",
+      "title": "Python ImportError / ModuleNotFoundError",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "ModuleNotFoundError: No module named '.*'",
+        "ImportError: cannot import name '.*' from '.*'",
+        "ImportError: No module named"
+      ],
+      "plainEnglish": "Python couldn't import a module. Either the dependency isn't installed in the CI environment, the package name differs from the import name, or your PYTHONPATH/working directory is off.",
+      "fix": [
+        "Add the package to requirements.txt / pyproject and install it in CI",
+        "Note the install name can differ from the import name (e.g. `pip install PyYAML`, `import yaml`)",
+        "Confirm the venv/interpreter running tests is the one you installed into",
+        "For local packages, `pip install -e .` or set PYTHONPATH"
+      ],
+      "docsUrl": "https://docs.python.org/3/tutorial/modules.html"
+    },
+    {
+      "id": "assertion-generic",
+      "title": "Assertion failed",
+      "category": "tests",
+      "severity": "medium",
+      "confidence": 0.5,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "AssertionError(?:Error)?: ",
+        "Expected .* (?:but got|to (?:be|equal|deeply equal)) ",
+        "assert(?:ion)? failed"
+      ],
+      "plainEnglish": "An assertion failed somewhere but without a framework banner we recognize. Something didn't equal what the test expected. Look at the expected-vs-actual values right at this line.",
+      "fix": [
+        "Read the expected vs actual values printed with the assertion",
+        "Trace back to the code path that produced the wrong value",
+        "If CI-only, suspect environment: timezone, locale, ordering, uninitialized state",
+        "Reproduce locally by running just that test"
+      ],
+      "docsUrl": "https://nodejs.org/api/assert.html"
+    },
+    {
+      "id": "segfault-crash",
+      "title": "Segmentation fault / process crash",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.72,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Segmentation fault",
+        "SIGSEGV",
+        "core dumped",
+        "Aborted \\(core dumped\\)"
+      ],
+      "plainEnglish": "A native process crashed with a segmentation fault. Usually a native addon, a mismatched shared library, or a bug in a compiled dependency — not typical of pure-JS/Python code.",
+      "fix": [
+        "Identify which native tool/addon crashed (the lines just before the SIGSEGV)",
+        "Rebuild native addons against the CI's Node/Python ABI (`npm rebuild`)",
+        "Pin a known-good version of the crashing dependency",
+        "For headless browsers, ensure required system libraries are installed"
+      ],
+      "docsUrl": "https://nodejs.org/api/process.html#signal-events"
+    },
+    {
+      "id": "playwright-browser-missing",
+      "title": "Playwright/Puppeteer browser not installed",
+      "category": "toolchain",
+      "severity": "high",
+      "confidence": 0.85,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Executable doesn't exist at .*(?:chrome|chromium|firefox|webkit)",
+        "Please run the following command to download new browsers:\\s*npx playwright install",
+        "Could not find (?:Chromium|browser) revision",
+        "error while loading shared libraries: lib.*\\.so"
+      ],
+      "plainEnglish": "Playwright/Puppeteer couldn't find its browser binary or a system library it needs. The browsers weren't installed in CI, or the runner is missing the OS libraries headless Chromium depends on.",
+      "fix": [
+        "Install browsers with deps: `npx playwright install --with-deps`",
+        "For Puppeteer, ensure the bundled Chromium download wasn't skipped (PUPPETEER_SKIP_DOWNLOAD)",
+        "On minimal images, apt-get the required shared libraries (or use Playwright's `--with-deps`)",
+        "Cache the browser install to speed up subsequent runs"
+      ],
+      "docsUrl": "https://playwright.dev/docs/ci"
+    },
+    {
+      "id": "port-in-use",
+      "title": "Port already in use (EADDRINUSE)",
+      "category": "build",
+      "severity": "medium",
+      "confidence": 0.75,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "EADDRINUSE",
+        "listen EADDRINUSE: address already in use",
+        "bind: address already in use"
+      ],
+      "plainEnglish": "Something tried to bind a port that was already taken. In CI this is usually a leftover server from a previous step, or two tests/services fighting over the same port.",
+      "fix": [
+        "Ensure a previously started dev/test server is stopped before starting another",
+        "Use a random/free port and read it back rather than hardcoding",
+        "Add `wait-on` to sequence server startup, and kill the server in a cleanup step",
+        "Check no matrix jobs share a fixed host port on the same runner"
+      ],
+      "docsUrl": "https://nodejs.org/api/errors.html#common-system-errors"
+    },
+    {
+      "id": "circleci-config-invalid",
+      "title": "CircleCI config validation error",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["circleci"],
+      "matchers": [
+        "Error calling workflow",
+        "Unable to parse YAML",
+        "config.yml is invalid",
+        "Config does not conform to schema"
+      ],
+      "plainEnglish": "CircleCI rejected .circleci/config.yml before running anything. The YAML is malformed or doesn't match the CircleCI schema (bad key, wrong indentation, unknown orb).",
+      "fix": [
+        "Validate locally with `circleci config validate`",
+        "Check indentation and that keys match the CircleCI schema",
+        "Verify orb names/versions exist and are spelled correctly",
+        "Read the error's line/path pointer to the offending node"
+      ],
+      "docsUrl": "https://circleci.com/docs/configuration-reference/"
+    },
+    {
+      "id": "gha-workflow-invalid",
+      "title": "GitHub Actions workflow YAML invalid",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.78,
+      "ciSystems": ["github-actions"],
+      "matchers": [
+        "Invalid workflow file",
+        "You have an error in your yaml syntax",
+        "Unexpected value '.*'",
+        "The workflow is not valid\\."
+      ],
+      "plainEnglish": "GitHub couldn't parse the workflow YAML, so the run never started properly. Usually a syntax error, a misplaced key, or an invalid expression in the .github/workflows file.",
+      "fix": [
+        "Read the 'Invalid workflow file' annotation — it points at the line",
+        "Check indentation and that `jobs`, `steps`, `uses`/`run` are structured correctly",
+        "Validate `${{ }}` expressions for typos",
+        "Lint locally with actionlint before pushing"
+      ],
+      "docsUrl": "https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions"
+    },
+    {
+      "id": "merge-conflict-markers",
+      "title": "Unresolved merge conflict markers in source",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "<<<<<<< HEAD",
+        ">>>>>>> [0-9a-f]{7,}",
+        "Merge conflict marker encountered",
+        "error: Merging is not possible because you have unmerged files"
+      ],
+      "plainEnglish": "Conflict markers (<<<<<<<, =======, >>>>>>>) were committed into a source file, so the compiler/parser choked on them. A merge was committed without resolving conflicts.",
+      "fix": [
+        "Search the repo for `<<<<<<<` and resolve every conflict",
+        "Recompile after removing all markers",
+        "Add a pre-commit hook that blocks conflict markers",
+        "Review the offending merge commit to make sure nothing else was left half-merged"
+      ],
+      "docsUrl": "https://git-scm.com/docs/git-merge#_how_conflicts_are_presented"
+    },
+    {
+      "id": "artifact-upload-fail",
+      "title": "Artifact upload/download failure",
+      "category": "network",
+      "severity": "low",
+      "confidence": 0.6,
+      "ciSystems": ["github-actions"],
+      "matchers": [
+        "Error: Unable to (?:upload|download) artifact",
+        "No files were found with the provided path",
+        "Artifact storage quota has been hit",
+        "Failed to CreateArtifact"
+      ],
+      "plainEnglish": "The actions/upload-artifact or download-artifact step failed. Common causes: the path glob matched nothing, a name collision, or the org's artifact storage quota is full.",
+      "fix": [
+        "For 'No files were found', fix the `path:` glob and confirm the files were produced first",
+        "Give each upload a unique `name` to avoid collisions across matrix jobs",
+        "Free artifact storage or lower retention if you hit the quota",
+        "Use upload-artifact v4 (v3 is deprecated) for current behavior"
+      ],
+      "docsUrl": "https://github.com/actions/upload-artifact"
+    },
+    {
+      "id": "dotnet-build-fail",
+      "title": ".NET / MSBuild build error",
+      "category": "build",
+      "severity": "high",
+      "confidence": 0.78,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "error CS\\d{4}: ",
+        "Build FAILED\\.",
+        "MSB\\d{4}: ",
+        "The build failed\\. Fix the build errors and run again\\."
+      ],
+      "plainEnglish": "The .NET/MSBuild compiler reported errors. `error CSxxxx` lines are C# compile errors; `MSBxxxx` are MSBuild/project errors (missing SDK, bad reference, restore failure).",
+      "fix": [
+        "Fix the first `error CSxxxx` — later ones are often knock-on effects",
+        "For MSBxxxx, check the SDK version (global.json) and package references",
+        "Run `dotnet restore` before `dotnet build` and confirm it succeeded",
+        "Reproduce with `dotnet build -warnaserror` locally on the same SDK"
+      ],
+      "docsUrl": "https://learn.microsoft.com/dotnet/core/tools/dotnet-build"
+    },
+    {
+      "id": "flaky-timeout-test",
+      "title": "Test exceeded timeout (async never resolved)",
+      "category": "tests",
+      "severity": "medium",
+      "confidence": 0.7,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Exceeded timeout of \\d+ ?ms for a test",
+        "thrown: \"Exceeded timeout of \\d+ ms for a hook",
+        "Timeout - Async callback was not invoked within the .* timeout",
+        "Error: Timeout of \\d+ms exceeded\\. For async tests"
+      ],
+      "plainEnglish": "A test hit its per-test timeout because an async operation never resolved. A promise wasn't returned/awaited, a mock never fired, or a real network/service call hung.",
+      "fix": [
+        "Ensure the test returns/awaits its promise so the runner knows when it's done",
+        "Mock external calls so tests don't wait on real services",
+        "Raise the specific test's timeout only if the work is legitimately slow",
+        "In CI, confirm any service the test depends on actually started"
+      ],
+      "docsUrl": "https://jestjs.io/docs/api#testname-fn-timeout"
+    },
+    {
+      "id": "coverage-threshold",
+      "title": "Coverage threshold not met",
+      "category": "tests",
+      "severity": "low",
+      "confidence": 0.75,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Jest: \"global\" coverage threshold for .* \\(\\d+%\\) not met: \\d+%",
+        "Coverage for .* does not meet (?:global )?threshold",
+        "ERROR: Coverage .* does not meet threshold"
+      ],
+      "plainEnglish": "All tests passed, but code coverage fell below the configured threshold, which is a hard failure. New untested code lowered coverage under the gate.",
+      "fix": [
+        "Add tests for the newly uncovered lines the report calls out",
+        "Check the coverage report to see exactly which files dropped",
+        "If the threshold is unrealistic, adjust it deliberately (don't just delete the gate)",
+        "Exclude generated/vendor files from coverage if they're skewing it"
+      ],
+      "docsUrl": "https://jestjs.io/docs/configuration#coveragethreshold-object"
+    },
+    {
+      "id": "bundle-install-fail",
+      "title": "Bundler (Ruby) install failure",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": 0.8,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Bundler could not find compatible versions for gem",
+        "The dependencies in your gemfile changed, but the lockfile can't be updated because frozen mode is set",
+        "Could not find .* in (?:any of the sources|locally installed gems)",
+        "An error occurred while installing "
+      ],
+      "plainEnglish": "`bundle install` failed — either a version conflict between gems, a frozen Gemfile.lock that doesn't match the Gemfile, or a gem that failed to build a native extension.",
+      "fix": [
+        "For frozen-lockfile mismatch, run `bundle install` locally and commit Gemfile.lock",
+        "For version conflicts, read which gems conflict and adjust constraints",
+        "For native gem build failures, install the system dev libraries it needs",
+        "Match the Ruby version in CI to your local (.ruby-version)"
+      ],
+      "docsUrl": "https://bundler.io/man/bundle-install.1.html"
+    },
+    {
+      "id": "helm-kubectl-fail",
+      "title": "kubectl / Helm deploy error",
+      "category": "build",
+      "severity": "medium",
+      "confidence": 0.7,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "Error: UPGRADE FAILED: ",
+        "The connection to the server .* was refused",
+        "error: You must be logged in to the server \\(Unauthorized\\)",
+        "Error from server \\(Forbidden\\):"
+      ],
+      "plainEnglish": "A Kubernetes deploy step failed. Either Helm couldn't apply the release, or kubectl couldn't reach/authenticate to the cluster (missing/expired kubeconfig or credentials).",
+      "fix": [
+        "For 'connection refused', check the kubeconfig/context points at the right cluster",
+        "For 'Unauthorized/Forbidden', refresh the service-account token or cloud credentials in CI",
+        "For 'UPGRADE FAILED', read the Helm error for the failing resource and values",
+        "Confirm the target namespace and RBAC permissions are correct"
+      ],
+      "docsUrl": "https://helm.sh/docs/helm/helm_upgrade/"
+    },
+    {
+      "id": "yaml-parse-error",
+      "title": "YAML/JSON parse error in config",
+      "category": "build",
+      "severity": "medium",
+      "confidence": 0.6,
+      "ciSystems": ["github-actions", "circleci", "jenkins", "gitlab"],
+      "matchers": [
+        "YAMLException: ",
+        "could not find expected ':'",
+        "mapping values are not allowed in this context",
+        "SyntaxError: Unexpected token .* in JSON at position \\d+",
+        "SyntaxError: Unexpected (?:end of JSON input|non-whitespace character)"
+      ],
+      "plainEnglish": "A YAML or JSON file failed to parse. A stray tab, bad indentation, a missing quote, or a trailing comma broke the structure before the tool could use it.",
+      "fix": [
+        "Read the parser's line/column pointer and fix the syntax there",
+        "For YAML, check indentation is spaces (not tabs) and colons have a space after them",
+        "For JSON, remove trailing commas and balance brackets/braces",
+        "Validate the file with a linter (yamllint / jq) before committing"
+      ],
+      "docsUrl": "https://yaml.org/spec/1.2.2/"
+    }
+  ]
+}

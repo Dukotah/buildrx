@@ -1,0 +1,7 @@
+Run npm run test:e2e
+> playwright test
+Running 60 tests using 4 workers
+  ✓ auth.spec.ts:5:1 › login (2.1s)
+  running slow-suite ...
+Error: The operation was canceled.
+##[error]The job running on runner GitHub Actions 12 has exceeded the maximum execution time of 360 minutes.

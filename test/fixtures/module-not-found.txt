@@ -1,0 +1,10 @@
+Run node dist/index.js
+node:internal/modules/cjs/loader:1147
+  throw err;
+  ^
+Error: Cannot find module './Utils/helper'
+Require stack:
+- /home/runner/work/app/dist/index.js
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1144:15)
+  code: 'MODULE_NOT_FOUND'
+Error: Process completed with exit code 1.

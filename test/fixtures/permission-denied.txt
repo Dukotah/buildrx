@@ -1,0 +1,4 @@
+Run ./scripts/build.sh
+/home/runner/work/app/scripts/build.sh: Permission denied
+/bin/sh: 1: ./scripts/build.sh: Permission denied
+Error: Process completed with exit code 126.

@@ -1,0 +1,8 @@
+Run docker build -t app:ci .
+#5 [2/6] COPY package.json ./
+#5 DONE 0.1s
+#6 [3/6] COPY dist ./dist
+#6 ERROR: failed to calculate checksum of ref: "/dist": not found
+ERROR: COPY failed: file not found in build context or excluded by .dockerignore: stat dist: file does not exist
+Error: buildx failed with: ERROR: failed to solve: failed to compute cache key: "/dist" not found: not found
+Error: Process completed with exit code 1.

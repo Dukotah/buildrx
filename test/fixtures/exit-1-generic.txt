@@ -1,0 +1,4 @@
+Run ./run-thing.sh
+doing a thing
+the thing did not print anything useful
+Error: Process completed with exit code 1.

@@ -1,0 +1,33 @@
+{
+  "name": "buildrx",
+  "version": "1.0.0",
+  "description": "Paste a GitHub Actions, CircleCI, or Jenkins build log and get a structured diagnosis — which failure caused the break, what it means in plain English, and exactly how to fix it. Static, zero-dependency, no LLM.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Dukotah",
+  "homepage": "https://dukotah.github.io/buildrx/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dukotah/buildrx.git"
+  },
+  "keywords": [
+    "ci",
+    "build-log",
+    "github-actions",
+    "circleci",
+    "jenkins",
+    "log-analysis",
+    "static-site",
+    "zero-dependency"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "gen:readme": "node scripts/gen-readme-index.mjs",
+    "check:readme": "node scripts/gen-readme-index.mjs --check",
+    "serve": "npx --yes serve ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "private": false
+}

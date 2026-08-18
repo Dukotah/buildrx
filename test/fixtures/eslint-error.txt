@@ -1,0 +1,7 @@
+Run npm run lint
+> eslint .
+/home/runner/work/app/src/index.ts
+  12:1   error  'foo' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  30:10  error  Unexpected console statement               no-console
+✖ 2 problems (2 errors, 0 warnings)
+Error: Process completed with exit code 1.

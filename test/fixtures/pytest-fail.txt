@@ -1,0 +1,12 @@
+Run pytest -q
+============================= FAILURES =============================
+_______________ test_discount_applies _______________
+    def test_discount_applies():
+        cart = Cart()
+        cart.add(price=100)
+>       assert cart.total(discount=0.1) == 90
+E       assert 100 == 90
+tests/test_cart.py:14: AssertionError
+FAILED tests/test_cart.py::test_discount_applies - assert 100 == 90
+1 failed, 22 passed in 3.11s
+Error: Process completed with exit code 1.

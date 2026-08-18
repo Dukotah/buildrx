@@ -1,0 +1,11 @@
+Run npm run build
+> app@1.0.0 build
+> webpack --mode production
+
+<--- Last few GCs --->
+[1720:0x6a2f0a0]    58120 ms: Mark-compact 2044.0 (2078.3) -> 2043.2 (2078.8) MB, 1402.1 / 0.0 ms
+<--- JS stacktrace --->
+FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory
+ 1: 0xb8a0e0 node::Abort() [node]
+ 2: 0xa7234b node::OnFatalError(char const*, char const*) [node]
+Error: Process completed with exit code 134.
