@@ -8,7 +8,7 @@
 
 import { compileRules } from './rules.js';
 import { analyze, NO_MATCH_TIPS } from './analyze.js';
-import { escapeHtml, severityLabel, ciLabel, confidencePct, toMarkdown } from './format.js';
+import { severityLabel, ciLabel, confidencePct, toMarkdown } from './format.js';
 import { EXAMPLES, getExample } from './examples.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
